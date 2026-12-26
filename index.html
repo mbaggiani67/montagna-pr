@@ -708,13 +708,13 @@ async function send(o,keep){
  try{const b=enc(await seal(te.encode(JSON.stringify(o))));let r=null,why='';
   // due strade: alcune reti bloccano l'invio diretto
   for(const go of [()=>fetch(SERVER+'/'+topic,{method:'POST',body:b}),()=>fetch(SERVER+'/'+topic+'/publish?message='+encodeURIComponent(b))]){try{r=await go();if(r.ok||r.status===429)break;why='errore '+r.status}catch(e){r=null;why='rete'}}
-  if(!r||!r.ok)throw r?r.status:why;if(m)m.s=1;$('st').textContent='Collegato'}catch(e){if(m)m.s=2;$('st').textContent=e===429?'Troppi messaggi: aspetta un poco':'Non inviato ('+e+')'}
+  if(!r||!r.ok)throw r?r.status:why;if(m)m.s=1;$('st').textContent='Collegato'}catch(e){if(m){await new Promise(r=>setTimeout(r,4000));if(m.s===1)return;m.s=2}$('st').textContent=e===429?'Troppi messaggi: aspetta un poco':'Non inviato ('+e+')'}
  if(m){save();draw()}
 }
 function save(){store.set('g_'+topic,{m:msgs.slice(-200),p:people,s:since})}
 async function take(o){
  if(o.event!=='message')return;let m;try{m=JSON.parse(td.decode(await open(dec(o.message))))}catch(e){return}
- since=Math.max(since,o.time);const d=o.time*1000;if(m.u===me)return;
+ since=Math.max(since,o.time);const d=o.time*1000;if(m.u===me){const x=msgs.find(q=>q.i===m.i);if(x&&x.s!==1){x.s=1;$('st').textContent='Collegato';save();draw()}return}
  const n=String(m.n||'Amico').slice(0,24);
  if(m.k==='p'){if(!people[m.u]||people[m.u].d<=d)people[m.u]={n,a:+m.a,o:+m.o,d,e:Math.min(+m.e,d+13*36e5)};friends()}
  else if(m.k==='s'){delete people[m.u];if(target===m.u)stop();friends()}
