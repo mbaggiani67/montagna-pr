@@ -708,6 +708,8 @@ async function send(o,keep){
  try{const b=enc(await seal(te.encode(JSON.stringify(o))));let r=null,why='';
   // due strade: alcune reti bloccano l'invio diretto
   for(const go of [()=>fetch(SERVER+'/'+topic,{method:'POST',body:b}),()=>fetch(SERVER+'/'+topic+'/publish?message='+encodeURIComponent(b))]){try{r=await go();if(r.ok||r.status===429)break;why='errore '+r.status}catch(e){r=null;why='rete'}}
+  if(!r){// ultima strada: una richiesta semplice, la conferma arriva dalla linea
+   new Image().src=SERVER+'/'+topic+'/publish?message='+encodeURIComponent(b)}
   if(!r||!r.ok)throw r?r.status:why;if(m)m.s=1;$('st').textContent='Collegato'}catch(e){if(m){await new Promise(r=>setTimeout(r,4000));if(m.s===1)return;m.s=2}$('st').textContent=e===429?'Troppi messaggi: aspetta un poco':'Non inviato ('+e+')'}
  if(m){save();draw()}
 }
