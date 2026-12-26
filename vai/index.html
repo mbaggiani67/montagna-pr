@@ -667,9 +667,10 @@ header{background:#12497d;color:#fff;padding:calc(env(safe-area-inset-top) + 10p
 .r{display:flex;gap:8px;margin-bottom:8px}.b{flex:1;border:0;border-radius:13px;background:#0b5fc0;color:#fff;font:600 16px/1.2 -apple-system,system-ui,sans-serif;padding:13px 10px;text-align:center;text-decoration:none}.b.s{background:#dcecf8;color:#0b4d99}.b.o{background:#e8590c}
 ol{list-style:none;margin:0;padding:0}li{display:flex;gap:10px;padding:9px 6px;border-top:1px solid #dcebf5;border-radius:8px}li.on{background:#dcecf8}li>i{font-style:normal;font-weight:700;color:#5b7186;min-width:22px}li small{display:block;color:#5b7186}.n{font-size:13px;color:#5b7186;margin:8px 4px 0}
 .pin{background:#c4161c;color:#fff;border:2px solid #fff;border-radius:14px;padding:3px 9px;font:600 13px -apple-system,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px #0006;transform:translate(-50%,-50%);width:max-content}.pin.me{background:#0b5fc0}
+.big{display:block;width:100%;font-size:18px;padding:16px;margin-bottom:10px}.q{margin:4px 4px 10px;font-weight:600}select.b{appearance:none;-webkit-appearance:none}
 </style></head><body>
 <header><img src="../icona.png" alt="" id="ico"><div class="a" id="arr" hidden>⬆</div><div><b id="h"></b><small id="s"></small></div></header>
-<div id="map"></div><div id="bar"><div class="r"><button class="b o" id="go">▶ Guidami</button><button class="b s" id="say">🔊 Ascolta</button></div><div class="r"><a class="b s" id="app" hidden>Apri in Montagna PR</a><a class="b s" id="gm">Google Maps</a></div><ol id="l"></ol><p class="n" id="n"></p></div>
+<div id="map"></div><div id="bar"><div id="ask"><p class="q">Come vuoi aprirlo?</p><a class="b o big" id="app">Ho l’app</a><button class="b big" id="no">iPhone / non ho l’app</button><p class="n" id="miss" hidden>Montagna PR non si è aperta su questo telefono. Scegli «non ho l’app»: funziona lo stesso.</p></div><div id="use" hidden><div class="r"><button class="b o" id="go">▶ Guidami</button><button class="b s" id="say" hidden>🔊 Ascolta</button></div><div class="r"><select id="lev" class="b s" aria-label="Piste" hidden><option value="0">Solo blu</option><option value="1" selected>Fino a rossa</option><option value="2">Anche nere</option></select><a class="b s" id="gm">Google Maps</a></div><ol id="l"></ol><p class="n" id="n"></p></div></div>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
  * (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade
@@ -690,43 +691,83 @@ function inflate(d){let p=0,b=0,n=0;const o=[];
  }while(!end);return new TextDecoder().decode(new Uint8Array(o))}
 function b64(t){t=t.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(t+'='.repeat((4-t.length%4)%4)),c=>c.charCodeAt(0))}
 function line(t){const o=[];let i=0,a=0,b=0;const g=()=>{let s=0,r=0,c;do{c=t.charCodeAt(i++)-63;r|=(c&31)<<s;s+=5}while(c>=32&&i<t.length);return r&1?~(r>>1):r>>1};while(i<t.length){a+=g();b+=g();o.push([a/1e5,b/1e5])}return o}
-const m=/[#&]p=(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)(?:~([^&]*))?/.exec(H),z=/[#&]r=([\w\-+/]+)/.exec(H);let P=null,R=null,W=[],name='',me=null,on=false,wid=null,mk=null,cur=-1,far=0,back=false;
+const m=/[#&]p=(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)(?:~([^&]*))?/.exec(H),z=/[#&]r=([\w\-+/]+)/.exec(H),gr=/[#&]g=([\w-]{10,40})/.exec(H),warm=/[#&]e=1/.test(H),droid=/Android/i.test(navigator.userAgent);
+let P=null,R=null,W=[],at=[0],K=1,name='',on=false,wid=null,mk=null,cur=-1,far=0,back=false,net=null,layer=null,said=-1,along=0,talking=false,lock=null,last=null,off=0;
 if(m){P=[+m[1],+m[2]];try{name=decodeURIComponent(m[3]||'').slice(0,40)}catch(e){}}
-if(z)try{R=JSON.parse(inflate(b64(z[1])));W=line(R.l);if(!W.length)R=null}catch(e){R=null}
 const dist=(a,b)=>{const k=Math.PI/180,x=(b[1]-a[1])*k*Math.cos((a[0]+b[0])/2*k),y=(b[0]-a[0])*k;return Math.hypot(x,y)*6371000},bear=(a,b)=>{const k=Math.PI/180;return Math.atan2((b[1]-a[1])*Math.cos(a[0]*k),b[0]-a[0])/k},km=d=>d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1).replace('.',',')+' km',tm=s=>{const q=Math.max(1,Math.round(s/60));return q<60?q+' min':Math.floor(q/60)+' h '+(q%60?q%60+' min':'')};
-const at=[0];for(let i=1;i<W.length;i++)at.push(at[i-1]+dist(W[i-1],W[i]));const K=R?R.m/(at[at.length-1]||1):1;
-function head(a,b){$('h').textContent=a;$('s').textContent=b||''}
+const head=(a,b)=>{$('h').textContent=a;$('s').textContent=b||''},who=()=>name||'il tuo amico';
 let map,fit=()=>map.invalidateSize(false);
 function mark(p,t,c){const e=document.createElement('div');e.className='pin '+(c||'');e.textContent=t;return L.marker(p,{icon:L.divIcon({className:'',html:e,iconSize:[0,0]}),interactive:false}).addTo(map)}
-let talking=false;function speak(t,q){try{const S=speechSynthesis;if(!q)S.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';const v=S.getVoices().find(v=>/^it/i.test(v.lang));if(v)u.voice=v;S.speak(u);return u}catch(e){}}
-if(!P&&!R){head('Link incompleto','Fattelo mandare di nuovo: va aperto intero.');$('bar').hidden=true;$('map').hidden=true}else{
- if(!P)P=W[W.length-1];const who=R?R.n:name||'Il tuo amico';
- const rest=()=>head(R?who:'Raggiungi '+who,R?km(R.m)+' · circa '+tm(R.t):'La freccia ti porta da qui');rest();
- map=L.map('map',{zoomControl:false});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,referrerPolicy:'origin',attribution:'© OpenStreetMap'}).addTo(map);if(!R||!R.e)L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png',{maxZoom:18,attribution:'piste © OpenSnowMap'}).addTo(map);
- if(R){L.polyline(W,{color:'#fff',weight:10}).addTo(map);const l=L.polyline(W,{color:'#e8590c',weight:6}).addTo(map);fit=()=>{map.invalidateSize(false);map.fitBounds(l.getBounds(),{padding:[36,36],animate:false})};fit();mark(W[0],'Partenza','me')}else map.setView(P,15);
- mark(P,R?'🏁 Arrivo':'📍 '+who);
+function speak(t,q){try{const S=speechSynthesis;if(!q)S.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';const v=S.getVoices().find(v=>/^it/i.test(v.lang));if(v)u.voice=v;S.speak(u);return u}catch(e){}}
+function intent(q){return'intent://vai?'+q+'#Intent;scheme=montagnapr;package=it.skipr.app;S.browser_fallback_url='+encodeURIComponent(location.href.split('#')[0]+'?no=1'+H)+';end'}
+function chooser(q,then){if(droid)$('app').href=intent(q);else $('app').hidden=true;if(/[?&]no=1/.test(location.search)){$('miss').hidden=false;$('app').hidden=true}$('no').onclick=()=>{$('ask').hidden=true;$('use').hidden=false;then()}}
+function rest(){head(R?'Verso '+R.n:'Raggiungi '+who(),R?km(R.m)+' · circa '+tm(R.t):'Tocca Guidami: ti dico la strada')}
+/* percorso: linea, tappe, frasi */
+function setRoute(r,w){
+ R=r;W=w;at=[0];for(let i=1;i<W.length;i++)at.push(at[i-1]+dist(W[i-1],W[i]));K=R.m/(at[at.length-1]||1);cur=-1;said=-1;along=0;far=0;
+ if(layer)layer.remove();layer=L.layerGroup([L.polyline(W,{color:'#fff',weight:10}),L.polyline(W,{color:'#e8590c',weight:6})]).addTo(map);
+ $('l').textContent='';R.s.forEach((x,i)=>{const e=document.createElement('li'),a=document.createElement('i'),d=document.createElement('div'),s=document.createElement('small');a.textContent=i+1;d.textContent=x[1];s.textContent=[x[2],tm(x[3])].filter(Boolean).join(' · ');d.append(s);e.append(a,d);e.onclick=()=>{speak(x[1]);map.setView(point(x[0]),16)};$('l').append(e)});
+ $('say').hidden=false;$('n').textContent='Tempi stimati. Aperture di piste e impianti da verificare sul posto. Tieni lo schermo acceso mentre ti guida.';
+ fit=()=>{map.invalidateSize(false);map.fitBounds(L.latLngBounds(W),{padding:[36,36],animate:false})}}
+/* rete delle piste: si calcola qui, sul telefono di chi apre il link */
+async function loadNet(){
+ try{const ix=await(await fetch('reti/index.json')).json(),g=ix.find(g=>P[0]>g[2]-.004&&P[0]<g[4]+.004&&P[1]>g[3]-.004&&P[1]<g[5]+.004);if(!g)return;
+  const d=await(await fetch('reti/'+g[0]+'.json')).json(),N=[];for(let i=0;i<d.n.length;i+=2)N.push([d.n[i]/1e5,d.n[i+1]/1e5]);
+  const E=d.e.map(e=>{const p=[N[e[0]]];let a=Math.round(p[0][0]*1e5),o=Math.round(p[0][1]*1e5);for(let i=5;i<e.length;i+=2){a+=e[i];o+=e[i+1];p.push([a/1e5,o/1e5])}p.push(N[e[1]]);let q=0;for(let i=1;i<p.length;i++)q+=dist(p[i-1],p[i]);return{a:e[0],b:e[1],w:d.w[e[2]],f:e[3],t:e[4],p,m:Math.max(.1,q)}}),out=N.map(()=>[]);E.forEach(e=>out[e.a].push(e));
+  net={name:g[1],N,E,out};net.end=snap(P,260);if(!net.end)net=null}catch(e){net=null}}
+function snap(p,max){let best=null,sc=max;const k=Math.cos(p[0]*Math.PI/180);for(const e of net.E){if(e.w[0]===2)continue;let o=0;for(let i=1;i<e.p.length;i++){const a=e.p[i-1],b=e.p[i],l=dist(a,b);if(Math.abs(a[0]-p[0])>.03||Math.abs(a[1]-p[1])>.05){o+=l;continue}const x=(b[1]-a[1])*k,y=b[0]-a[0],q=x*x+y*y,f=q?Math.max(0,Math.min(1,((p[1]-a[1])*k*x+(p[0]-a[0])*y)/q)):0,c=[a[0]+y*f,a[1]+(b[1]-a[1])*f],g=dist(p,c),v=g+(e.w[0]===1?18:0);if(v<sc){sc=v;best={e,c,m:o+l*f,g}}o+=l}}return best}
+function part(e,x,y){const p=[];let o=0;for(let i=1;i<e.p.length;i++){const a=e.p[i-1],b=e.p[i],l=dist(a,b),q=f=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];if(o+l>=x&&o<=y){if(!p.length)p.push(q(l?Math.max(0,(x-o)/l):0));p.push(q(l?Math.min(1,(y-o)/l):1))}o+=l}const m=Math.max(.1,y-x);return{w:e.w,f:e.f,p:p.length>1?p:[e.p[0],e.p[e.p.length-1]],m,t:e.t*m/e.m}}
+function plan(p,lev){
+ const s=snap(p,400);if(!s)return'far';const d=net.end;
+ if(s.e===d.e&&d.m>=s.m)return[part(s.e,s.m,d.m)];
+ const lift=s.e.w[0]===1,first=lift&&s.m<s.e.m*.06?null:part(s.e,s.m,s.e.m),src=first?s.e.b:s.e.a,dst=d.e.w[0]===1?(d.m<d.e.m/2?d.e.a:d.e.b):d.e.a,tail=d.e.w[0]===1||d.m<2?null:part(d.e,0,d.m);
+ const D=new Float64Array(net.N.length).fill(1/0),V=[],Q=[[0,src]];D[src]=0;
+ while(Q.length){const[c,u]=Q[0],z=Q.pop();if(Q.length){let i=0;for(;;){let j=2*i+1;if(j>=Q.length)break;if(j+1<Q.length&&Q[j+1][0]<Q[j][0])j++;if(Q[j][0]>=z[0])break;Q[i]=Q[j];i=j}Q[i]=z}
+  if(c>D[u])continue;if(u===dst)break;for(const e of net.out[u]){if(e.w[0]===0&&(e.f>lev||e.f===3))continue;const n=c+(e.w[0]===2?e.t*3:e.t)+(e.w[3]?1500:0);if(n<D[e.b]){D[e.b]=n;V[e.b]=e;let i=Q.length;Q.push(0);while(i>0){const j=(i-1)>>1;if(Q[j][0]<=n)break;Q[i]=Q[j];i=j}Q[i]=[n,e.b]}}}
+ if(D[dst]===1/0)return null;const o=[];for(let u=dst;u!==src;){const e=V[u];o.push(e);u=e.a}o.reverse();if(first)o.unshift(first);if(tail)o.push(tail);return o}
+const COL=['blu','rossa','nera'];
+function steps(o){
+ let g=[];const same=(a,b)=>a.w[0]===b.w[0]&&a.w[3]===b.w[3]&&(a.w[0]===2||(a.w[2]||b.w[2]||a.w[0]===1?a.w[5]===b.w[5]:a.f===b.f)),len=l=>l.reduce((s,e)=>s+e.m,0);
+ for(const e of o){const l=g[g.length-1];if(l&&same(l[l.length-1],e))l.push(e);else g.push([e])}
+ for(let again=true;again;){again=false;for(let i=0;i<g.length;i++){const l=g[i],sk=x=>x&&x[0].w[0]===0;if(l[0].w[0]!==0||l[0].w[2]||len(l)>130)continue;const a=g[i-1],b=g[i+1];if(sk(a)&&sk(b)&&same(a[0],b[0])){a.push(...l,...b);g.splice(i,2)}else if(sk(b)&&b.some(e=>e.w[2])){b.unshift(...l);g.splice(i,1)}else if(sk(a)&&len(l)<60){a.push(...l);g.splice(i,1)}else continue;again=true;break}}
+ for(let i=g.length-2;i>=0;i--)if(g[i][0].w[0]===2&&len(g[i])<12){g[i+1].unshift(...g[i]);g.splice(i,1)}
+ const w=[],S=[];let M=0;for(const l of g){let ref=l.find(e=>e.w[0]!==2&&e.w[2])||l.find(e=>e.w[0]!==2)||l[0],m=0,t=0,h=0;const i0=w.length;for(const e of l){for(const q of e.p){const z=w[w.length-1];if(!z||dist(z,q)>.3)w.push(q)}m+=e.m;t+=e.t;if(e.w[0]===0)h=Math.max(h,Math.min(2,e.f))}S.push({ref,m,t,h,a:M,i:Math.max(0,i0-1)});M+=m}
+ const ah=(i,k)=>{let j=i,d=0;while(k>0?j<w.length-1:j>0){j+=k;d+=dist(w[j],w[j-k]);if(d>32)break}return j};
+ const out=S.map((s,n)=>{const v=s.ref.w,mt=Math.max(10,Math.round(s.m/10)*10);let x;if(v[0]===2)x=(n?'togli gli sci e cammina':'cammina')+' per '+mt+' metri';else if(v[0]===1)x=v[1];else{const on=v[1]+(v[2]&&!v[4]?', '+COL[s.h]:'');if(!n)x='parti '+on;else if(S[n-1].ref.w[0]!==0)x='prosegui '+on;else{let d=bear(w[s.i],w[ah(s.i,1)])-bear(w[ah(s.i,-1)],w[s.i]);d=((d+540)%360)-180;const q=Math.abs(d);x=(q<18?'prosegui dritto':q<45?(d<0?'tieni la sinistra':'tieni la destra'):d<0?'gira a sinistra':'gira a destra')+' '+on}}return[s.a,x[0].toUpperCase()+x.slice(1),v[0]===2?'':mt+' m',s.t]});
+ return{r:{n:name||'il punto ricevuto',m:M,t:S.reduce((q,s)=>q+s.t,0),s:out},w}}
+/* calcola da dove sono: prima col livello scelto, poi con tutte le piste */
+function reroute(p){const lev=+$('lev').value;let o=plan(p,lev),x='';if(o===null&&lev<2){o=plan(p,2);x='Per arrivarci serve una pista più difficile di quella scelta. '}if(o==='far'||o===null)return o;const q=steps(o);if(q.w.length<2)return null;setRoute(q.r,q.w);if(x)$('n').textContent=x+$('n').textContent;return true}
+if(gr){$('map').hidden=true;head('Gruppo WhatsApp','di Montagna PR');$('ask').querySelector('.q').textContent='Entra nel gruppo';const a=document.createElement('a');a.className='b o big';a.textContent='Apri il gruppo in WhatsApp';a.href='https://chat.whatsapp.com/'+gr[1];$('ask').insertBefore(a,$('app'));$('app').textContent='Ho l’app: salvalo in Montagna PR';$('app').className='b s big';$('no').hidden=true;chooser('g='+gr[1],()=>{})}
+else{let w0=null,r0=null;if(z)try{r0=JSON.parse(inflate(b64(z[1])));w0=line(r0.l);if(!w0.length)r0=null}catch(e){r0=null}
+if(!P&&!r0){head('Link incompleto','Fattelo mandare di nuovo: va aperto intero.');$('bar').hidden=true;$('map').hidden=true}else{
+ if(!P)P=w0[w0.length-1];if(r0)R=r0;rest();
+ map=L.map('map',{zoomControl:false,preferCanvas:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,referrerPolicy:'origin',attribution:'© OpenStreetMap'}).addTo(map);if(!(r0?r0.e:warm))L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png',{maxZoom:18,attribution:'piste © OpenSnowMap'}).addTo(map);
+ map.setView(P,15);mark(P,r0?'🏁 Arrivo':'📍 '+(name||'È qui'));if(r0){setRoute(r0,w0);mark(W[0],'Partenza','me');fit()}
  $('gm').href='https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+P;$('gm').target='_blank';$('gm').rel='noopener';
- if(/Android/i.test(navigator.userAgent)){$('app').hidden=false;$('app').href='intent://vai?p='+P+'#Intent;scheme=montagnapr;package=it.skipr.app;end'}
- if(R){R.s.forEach((x,i)=>{const e=document.createElement('li'),a=document.createElement('i'),d=document.createElement('div'),s=document.createElement('small');a.textContent=i+1;d.textContent=x[1];s.textContent=[x[2],tm(x[3])].filter(Boolean).join(' · ');d.append(s);e.append(a,d);e.onclick=()=>{speak(x[1]);const p=point(x[0]);map.setView(p,16)};$('l').append(e)});
-  $('n').textContent='Tempi stimati. Aperture di piste, impianti e sentieri da verificare sul posto. Tieni lo schermo acceso mentre ti guida.'}
- else{$('say').hidden=true;$('n').textContent='La freccia è in linea d’aria: non tiene conto di piste e sentieri. Con l’app Montagna PR o Google Maps hai la strada vera.'}
-fit();setTimeout(()=>{if(!on)fit()},300);
- $('say').onclick=()=>{if(talking){speechSynthesis.cancel();talking=false;$('say').textContent='🔊 Ascolta';return}talking=true;$('say').textContent='⏹ Ferma';speak('Verso '+who+'. In tutto '+tm(R.t).replace('min','minuti').replace(' h ',' ore e ')+'.');let u;R.s.forEach((x,i)=>u=speak((i+1)+'. '+x[1]+'.',true));u=speak('Sei arrivato.',true);if(u)u.onend=()=>{talking=false;$('say').textContent='🔊 Ascolta'}};
- $('go').onclick=()=>{if(on){stop();return}if(!navigator.geolocation){head('Posizione non disponibile');return}on=true;talking=false;$('say').textContent='🔊 Ascolta';cur=-1;far=0;back=false;$('go').textContent='Ferma';head('Cerco la tua posizione…','Consenti la posizione se il telefono lo chiede');speak('Ti guido.');awake();wid=navigator.geolocation.watchPosition(move,e=>{if(e.code==1){stop();head('Posizione non disponibile','Consentila nelle impostazioni del browser')}else if(on)$('s').textContent='Segnale GPS debole: continuo a cercarti…'},{enableHighAccuracy:true,maximumAge:2000,timeout:30000})};
-}
-let lock=null;async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden)awake()});
-function stop(){on=false;navigator.geolocation.clearWatch(wid);try{speechSynthesis.cancel();lock&&lock.release()}catch(e){}$('go').textContent='▶ Guidami';$('arr').hidden=true;$('ico').hidden=false;head(R?R.n:'Raggiungi '+(name||'il tuo amico'),R?km(R.m)+' · circa '+tm(R.t):'')}
+ const show=()=>{fit();setTimeout(()=>{if(!on)fit()},300)};
+ chooser('p='+P,()=>{show();if(!r0)$('go').click()});setTimeout(()=>{if(!on)fit()},300);
+ if(!r0){$('n').textContent='';if(!warm)head('Raggiungi '+who(),'Guardo se è sulle piste…');(warm?Promise.resolve():loadNet()).then(()=>{if(R)return;
+   if(net){for(const e of net.E)if(e.w[0]===0&&Math.abs(e.p[0][0]-P[0])<.05&&Math.abs(e.p[0][1]-P[1])<.08)L.polyline(e.p,{color:['#1c62d4','#d22630','#222'][Math.min(2,e.f)],weight:3,opacity:.75,interactive:false}).addTo(map);$('lev').hidden=false;const w=net.end.e.w;if(!on)head('Raggiungi '+who(),(w[1]?w[1].replace(/^(sulla?|prendi l[ae']|scendi con l[ae']) ?/,'').replace(/^./,c=>c.toUpperCase())+' · ':'')+net.name)}
+   else{$('n').textContent=warm?'La freccia è in linea d’aria. Per la strada sui sentieri serve l’app; per strade e paesi usa Google Maps.':'Questo punto è fuori dalle piste: usa Google Maps per la strada. La freccia è in linea d’aria.';if(!on)rest()}
+   if(on&&last)move(last)})}
+ $('lev').onchange=()=>{if(net&&last&&!r0){R=null;move(last)}};
+ $('say').onclick=()=>{if(talking){speechSynthesis.cancel();talking=false;$('say').textContent='🔊 Ascolta';return}talking=true;$('say').textContent='⏹ Ferma';speak('Verso '+R.n+'. In tutto '+tm(R.t).replace('min','minuti').replace(' h ',' ore e ')+'.');let u;R.s.forEach((x,i)=>u=speak((i+1)+'. '+x[1]+'.',true));u=speak('Sei arrivato.',true);if(u)u.onend=()=>{talking=false;$('say').textContent='🔊 Ascolta'}};
+ $('go').onclick=()=>{if(on){stop();return}if(!navigator.geolocation){head('Posizione non disponibile');return}on=true;talking=false;$('say').textContent='🔊 Ascolta';cur=-1;far=0;back=false;$('go').textContent='Ferma';head('Cerco la tua posizione…','Consenti la posizione se il telefono lo chiede');speak('Ti guido.');awake();wid=navigator.geolocation.watchPosition(move,e=>{if(e.code==1){stop();head('Posizione non disponibile','Consentila nelle impostazioni del browser, poi tocca Guidami')}else if(on)$('s').textContent='Segnale GPS debole: continuo a cercarti…'},{enableHighAccuracy:true,maximumAge:2000,timeout:30000})};
+}}
+async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden)awake()});
+function stop(){on=false;navigator.geolocation.clearWatch(wid);try{speechSynthesis.cancel();lock&&lock.release()}catch(e){}$('go').textContent='▶ Guidami';$('arr').hidden=true;$('ico').hidden=false;rest()}
 function point(d){d/=K;let i=1;while(i<at.length-1&&at[i]<d)i++;const f=Math.max(0,Math.min(1,(d-at[i-1])/((at[i]-at[i-1])||1)));return[W[i-1][0]+(W[i][0]-W[i-1][0])*f,W[i-1][1]+(W[i][1]-W[i-1][1])*f]}
-let along=0;function near(p){let best=1e9,d=0;const k=Math.cos(p[0]*Math.PI/180);for(let i=1;i<W.length;i++){const a=W[i-1],b=W[i],x=(b[1]-a[1])*k,y=b[0]-a[0],q=x*x+y*y,f=q?Math.max(0,Math.min(1,((p[1]-a[1])*k*x+(p[0]-a[0])*y)/q)):0,c=[a[0]+y*f,a[1]+(b[1]-a[1])*f],g=dist(p,c),s=(at[i-1]+(at[i]-at[i-1])*f)*K,w=g+(cur<0?0:Math.abs(s-along)*.05);if(w<best){best=w;d=s;near.off=g}}return d}
+function near(p){let best=1e9,d=0;const k=Math.cos(p[0]*Math.PI/180);for(let i=1;i<W.length;i++){const a=W[i-1],b=W[i],x=(b[1]-a[1])*k,y=b[0]-a[0],q=x*x+y*y,f=q?Math.max(0,Math.min(1,((p[1]-a[1])*k*x+(p[0]-a[0])*y)/q)):0,c=[a[0]+y*f,a[1]+(b[1]-a[1])*f],g=dist(p,c),s=(at[i-1]+(at[i]-at[i-1])*f)*K,w=g+(cur<0?0:Math.abs(s-along)*.05);if(w<best){best=w;d=s;off=g}}return d}
 function turn(p,q){$('ico').hidden=true;$('arr').hidden=false;$('arr').style.transform='rotate('+bear(p,q)+'deg)'}
 function done(){stop();head('Sei arrivato 🎉','');speak('Sei arrivato.')}
-function move(f){if(!on)return;map.invalidateSize(false);const p=[f.coords.latitude,f.coords.longitude];if(mk)mk.setLatLng(p);else mk=mark(p,'Tu','me');map.setView(p,Math.max(map.getZoom(),15));
+function move(f){last=f;if(!on)return;map.invalidateSize(false);const p=[f.coords.latitude,f.coords.longitude];if(mk)mk.setLatLng(p);else{mk=mark(p,'Tu','me')}
  if(dist(p,P)<Math.max(25,Math.min(40,f.coords.accuracy||0))&&(!R||cur<0||cur>=R.s.length-1)){done();return}
+ if(!R&&net){const x=reroute(p);if(x!==true){map.fitBounds([p,P],{padding:[50,50],animate:false});turn(p,P);head(x==='far'?'Sei fuori dalle piste':'Nessuna strada con gli sci',km(dist(p,P))+' in linea d’aria · avvicinati alle piste o usa Google Maps');return}speak('Verso '+R.n+', circa '+tm(R.t).replace('min','minuti')+'.')}
+ map.setView(p,Math.max(map.getZoom(),15));
  if(!R){turn(p,P);head(km(dist(p,P)),'in linea d’aria · la freccia indica la direzione sulla mappa');return}
- const s=near(p),off=near.off;if(off>60+(f.coords.accuracy||0)){turn(p,point(s));head('Torna sul percorso','è a '+km(off)+', segui la freccia sulla mappa');if(++far==3&&!back){back=true;speak('Sei fuori dal percorso.')}return}
- if(back)speak('Di nuovo sul percorso.');far=0;back=false;along=s;let i=0;while(i<R.s.length-1&&s>=R.s[i+1][0]-1)i++;const nx=R.s[i+1],left=(nx?nx[0]:R.m)-s;
- if(i!=cur){cur=i;said=-1;speak(R.s[i][1]+'.');[...$('l').children].forEach((e,k)=>e.className=k==i?'on':'');$('l').children[i].scrollIntoView({block:'nearest'})}
- if(nx&&left<130&&left>15&&said!=i){said=i;speak('Tra '+Math.max(20,Math.round(left/10)*10)+' metri: '+nx[1]+'.')}
- turn(p,point(Math.min(R.m,s+45)));head(R.s[i][1],'per '+km(left)+(nx?' · poi '+nx[1].charAt(0).toLowerCase()+nx[1].slice(1):' · poi arrivo'))}
-let said=-1;
+ const s=near(p);if(off>60+(f.coords.accuracy||0)){far++;if(net&&far>=4&&reroute(p)===true){speak('Nuova strada.');far=0;back=false}else{turn(p,point(s));head('Torna sul percorso','è a '+km(off)+', segui la freccia sulla mappa');if(far==3&&!back){back=true;speak('Sei fuori dal percorso.')}return}}
+ if(back)speak('Di nuovo sul percorso.');far=0;back=false;along=near(p);const q=along;let i=0;while(i<R.s.length-1&&q>=R.s[i+1][0]-1)i++;const nx=R.s[i+1],left=(nx?nx[0]:R.m)-q;
+ if(i!=cur){cur=i;said=-1;speak(R.s[i][1]+'.',i===0);[...$('l').children].forEach((e,k)=>e.className=k==i?'on':'');$('l').children[i].scrollIntoView({block:'nearest'})}
+ if(nx&&left<130&&left>15&&said!=i){said=i;speak('Tra '+Math.max(20,Math.round(left/10)*10)+' metri: '+nx[1]+'.',true)}
+ turn(p,point(Math.min(R.m,q+45)));head(R.s[i][1],'per '+km(left)+(nx?' · poi '+nx[1].charAt(0).toLowerCase()+nx[1].slice(1):' · poi arrivo'));map.invalidateSize(false);map.setView(p,map.getZoom(),{animate:false})}
 </script></body></html>
