@@ -705,7 +705,10 @@ async function seal(d){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new
 const open=async d=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},key,d.slice(12)));
 async function send(o,keep){
  o.i=rnd(12);o.u=me;o.n=name;let m=null;if(keep){m={i:o.i,u:me,n:name,k:o.k,t:o.m,d:Date.now(),s:0};msgs.push(m);draw()}
- try{const r=await fetch(SERVER+'/'+topic,{method:'POST',body:enc(await seal(te.encode(JSON.stringify(o))))});if(!r.ok)throw r.status;if(m)m.s=1;$('st').textContent=group&&'Collegato'}catch(e){if(m)m.s=2;$('st').textContent=e===429?'Troppi messaggi: aspetta un poco':'Non inviato: controlla la rete'}
+ try{const b=enc(await seal(te.encode(JSON.stringify(o))));let r=null,why='';
+  // due strade: alcune reti bloccano l'invio diretto
+  for(const go of [()=>fetch(SERVER+'/'+topic,{method:'POST',body:b}),()=>fetch(SERVER+'/'+topic+'/publish?message='+encodeURIComponent(b))]){try{r=await go();if(r.ok||r.status===429)break;why='errore '+r.status}catch(e){r=null;why='rete'}}
+  if(!r||!r.ok)throw r?r.status:why;if(m)m.s=1;$('st').textContent='Collegato'}catch(e){if(m)m.s=2;$('st').textContent=e===429?'Troppi messaggi: aspetta un poco':'Non inviato ('+e+')'}
  if(m){save();draw()}
 }
 function save(){store.set('g_'+topic,{m:msgs.slice(-200),p:people,s:since})}
@@ -725,7 +728,7 @@ function draw(){
  const b=$('msgs'),low=b.scrollHeight-b.scrollTop-b.clientHeight<90;b.textContent='';
  if(!msgs.length){const p=document.createElement('div');p.className='m info';p.textContent='Nessun messaggio nelle ultime 12 ore. Scrivi tu il primo.';b.append(p)}
  for(const m of msgs){const e=document.createElement('div');e.className='m'+(m.k==='i'?' info':m.u===me?' me':'');
-  if(m.k==='i')e.textContent=(m.u===me?'Tu: ':m.n+' ')+m.t;else{if(m.u!==me){const n=document.createElement('b');n.textContent=m.n;e.append(n)}
+  if(m.k==='i')e.textContent=m.u===me?(m.t.startsWith('è entrato')?'Sei entrato nel gruppo':m.t.startsWith('condivide')?'Condividi'+m.t.slice(9):m.t):m.n+' '+m.t;else{if(m.u!==me){const n=document.createElement('b');n.textContent=m.n;e.append(n)}
    if(m.k==='v'){const p=document.createElement('button');p.className='b s';p.textContent='▶︎ Vocale · '+m.t+' s';p.onclick=()=>play(m,p);e.append(p)}else e.append(m.t);
    const i=document.createElement('i');i.textContent=hour(m.d)+(m.u===me?(m.s===2?' · non inviato':m.s?' ✓':' …'):'');e.append(i)}b.append(e)}
  if(low)b.scrollTop=b.scrollHeight}
